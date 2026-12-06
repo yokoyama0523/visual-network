@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bit } from '@/components/bit'
+import { type Done, DoneDialog } from '@/components/done-dialog'
 import { Lamp } from '@/components/lamp'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -28,6 +29,7 @@ export function Receiver() {
   const video = useRef<HTMLVideoElement>(null)
   const [rx] = useState(() => new Rx())
   const [view, setView] = useState<View>(empty)
+  const [done, setDone] = useState<Done>({ open: false, text: '' })
   const lastRow = useRef<HTMLTableRowElement>(null)
 
   useEffect(() => {
@@ -39,12 +41,17 @@ export function Receiver() {
     let handle = 0
     let stopped = false
     let last: Box | null = null
+    let seen = rx.messages[0]
     const step = () => {
       if (stopped) return
       const sight = finder.see(el)
       if (sight) {
         rx.push(performance.now(), sight.level)
         if (sight.box) last = sight.box
+        if (rx.messages[0] !== seen) {
+          seen = rx.messages[0]
+          setDone({ open: true, text: toText(seen) })
+        }
         setView({
           bit: rx.bit,
           partial: rx.partial,
@@ -179,6 +186,12 @@ export function Receiver() {
           </Table>
         </div>
       </div>
+      <DoneDialog
+        done={done}
+        title="受信しました"
+        label="受け取った文字"
+        onClose={() => setDone((d) => ({ ...d, open: false }))}
+      />
     </div>
   )
 }

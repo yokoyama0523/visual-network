@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bit } from '@/components/bit'
+import { type Done, DoneDialog } from '@/components/done-dialog'
 import { Lamp } from '@/components/lamp'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +17,7 @@ export function Sender() {
   const [text, setText] = useState('')
   const [job, setJob] = useState({ text: '', id: 0 })
   const [state, setState] = useState({ lit: false, index: -1, busy: false })
+  const [done, setDone] = useState<Done>({ open: false, text: '' })
   const activeRow = useRef<HTMLTableRowElement>(null)
 
   useEffect(() => {
@@ -27,6 +29,7 @@ export function Sender() {
       tx.tick(performance.now())
       setState({ lit: tx.lit, index: tx.index, busy: tx.busy })
       if (tx.busy) frame = requestAnimationFrame(step)
+      else setDone({ open: true, text: encodable(job.text).join('') })
     }
     frame = requestAnimationFrame(step)
     return () => cancelAnimationFrame(frame)
@@ -129,6 +132,12 @@ export function Sender() {
           </TableBody>
         </Table>
       </div>
+      <DoneDialog
+        done={done}
+        title="送信しました"
+        label="相手に送った文字"
+        onClose={() => setDone((d) => ({ ...d, open: false }))}
+      />
     </div>
   )
 }
