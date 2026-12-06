@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { bitsOf, encodable, toBytes } from '@/net/bytes'
-import { START, Transmitter } from '@/net/phy'
+import { START, STOP, Transmitter } from '@/net/phy'
 
 const rowsOf = (text: string) => encodable(text).map((char) => ({ char, value: toBytes(char)[0] }))
 
@@ -111,6 +111,21 @@ export function Sender() {
                 </TableCell>
               </TableRow>
             ))}
+            {rows.length > 0 && (
+              <TableRow
+                ref={byte === rows.length ? activeRow : undefined}
+                className={cn(byte === rows.length && 'bg-muted')}
+              >
+                <TableCell className="text-muted-foreground">終了</TableCell>
+                <TableCell>
+                  <div className="flex gap-0.5 sm:gap-1">
+                    {STOP.map((b, j) => (
+                      <Bit key={j} value={b} muted active={byte === rows.length && slot === j} />
+                    ))}
+                  </div>
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </div>

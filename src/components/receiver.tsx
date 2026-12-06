@@ -7,7 +7,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { type Facing, useCamera } from '@/hooks/use-camera'
 import { bitsOf, charOf, toText } from '@/net/bytes'
 import { type Box, LampFinder } from '@/net/camera'
-import { Receiver as Rx } from '@/net/phy'
+import { Receiver as Rx, STOP } from '@/net/phy'
 
 type View = {
   bit: number
@@ -65,12 +65,13 @@ export function Receiver() {
     }
   }, [stream, rx])
 
-  const shown = view.bytes.length ? view.bytes : (view.messages[0] ?? [])
+  const ended = !view.bytes.length && view.messages.length > 0
+  const shown = ended ? view.messages[0] : view.bytes
   const text = toText(shown)
 
   useEffect(() => {
     lastRow.current?.scrollIntoView({ block: 'nearest' })
-  }, [shown.length])
+  }, [shown.length, ended])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:gap-6">
@@ -151,7 +152,7 @@ export function Receiver() {
             </TableHeader>
             <TableBody>
               {shown.map((b, i) => (
-                <TableRow key={i} ref={i === shown.length - 1 ? lastRow : undefined}>
+                <TableRow key={i} ref={i === shown.length - 1 && !ended ? lastRow : undefined}>
                   <TableCell>
                     <div className="flex gap-0.5 sm:gap-1">
                       {bitsOf(b).map((v, j) => (
@@ -162,6 +163,18 @@ export function Receiver() {
                   <TableCell className="text-lg">{charOf(b)}</TableCell>
                 </TableRow>
               ))}
+              {ended && (
+                <TableRow ref={lastRow}>
+                  <TableCell>
+                    <div className="flex gap-0.5 sm:gap-1">
+                      {STOP.map((v, j) => (
+                        <Bit key={j} value={v} muted />
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">終了</TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </div>

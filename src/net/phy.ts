@@ -3,13 +3,13 @@ import { bitsOf, fromBits } from './bytes'
 export const RATE = 5
 
 const T = 1000 / RATE
-const END = 8
 const GAP = 2
 const MAX = 64
 const QUIET = 8
 const SYNC = [1, 0, 1, 0, 1, 0, 1, 1]
 
 export const START = [...Array<number>(QUIET).fill(0), ...SYNC]
+export const STOP = bitsOf(0)
 
 export class Transmitter {
   lit = false
@@ -22,8 +22,7 @@ export class Transmitter {
   }
 
   send(bytes: number[], now: number) {
-    this.bits = [...START, ...bytes.flatMap(bitsOf)]
-    for (let i = 0; i < END + GAP; i++) this.bits.push(0)
+    this.bits = [...START, ...bytes.flatMap(bitsOf), ...STOP, ...Array<number>(GAP).fill(0)]
     this.t0 = now
   }
 
