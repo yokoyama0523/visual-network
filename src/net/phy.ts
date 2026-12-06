@@ -3,7 +3,9 @@ import { bitsOf, fromBits } from './bytes'
 export const RATE = 5
 
 const T = 1000 / RATE
-const GAP = 5
+const END = 8
+const GAP = 2
+const MAX = 64
 
 export class Transmitter {
   lit = false
@@ -16,8 +18,8 @@ export class Transmitter {
   }
 
   send(bytes: number[], now: number) {
-    this.bits = bytes.flatMap((b) => [1, ...bitsOf(b), 0])
-    for (let i = 0; i < GAP; i++) this.bits.push(0)
+    this.bits = [1, ...bytes.flatMap(bitsOf)]
+    for (let i = 0; i < END + GAP; i++) this.bits.push(0)
     this.t0 = now
   }
 
@@ -36,25 +38,25 @@ export class Transmitter {
 
 type Slot = { sum: number; n: number; near: number; nearD: number }
 
-const emptySlots = (): Slot[] => Array.from({ length: 10 }, () => ({ sum: 0, n: 0, near: 0, nearD: Infinity }))
-
-export type RxByte = { value: number; ok: boolean }
+const fresh = (): Slot => ({ sum: 0, n: 0, near: 0, nearD: Infinity })
 
 export class Receiver {
   bit = 0
   partial: number[] = []
-  bytes: RxByte[] = []
-  messages: RxByte[][] = []
+  bytes: number[] = []
+  messages: number[][] = []
   private hi = 0
   private lo = 0
   private lastT = 0
   private reading = false
   private prevBit = 1
   private te = 0
-  private slots: Slot[] = emptySlots()
-  private slotBits: number[] = []
-  private lastEnd = 0
+  private k = 0
+  private slot: Slot = fresh()
   private since = 0
+  private jitter = 0
+  private prevLevel = 0
+  private doubt = 0
 
   reset() {
     this.since = 0
@@ -65,83 +67,93 @@ export class Receiver {
   }
 
   push(t: number, level: number) {
+    const step = Math.abs(level - this.prevLevel)
+    this.prevLevel = level
     if (!this.since) this.since = t
     if (t - this.since < 2000) {
       this.hi = level
       this.lo = level
+      this.jitter += (step - this.jitter) * 0.1
       this.lastT = t
       return
     }
-    if (this.lastT > 0) {
-      const k = 1 - Math.exp(-(t - this.lastT) / 30000)
-      this.hi = level > this.hi ? level : this.hi + (level - this.hi) * k
-      this.lo = level < this.lo ? level : this.lo + (level - this.lo) * k
-    } else {
-      this.hi = level
-      this.lo = level
-    }
+    const decay = 1 - Math.exp(-(t - this.lastT) / 30000)
+    this.hi = level > this.hi ? level : this.hi + (level - this.hi) * decay
+    this.lo = level < this.lo ? level : this.lo + (level - this.lo) * decay
     const range = this.hi - this.lo
-    const v = range >= 10 ? (level - this.lo) / range : 0
+    const v = range >= 10 && range >= 6 * this.jitter ? (level - this.lo) / range : 0
     const bit = v > 0.5 ? 1 : 0
     this.bit = bit
-    if (this.reading) {
-      this.collect(t, v)
-      this.emit(t)
-    }
-    if (!this.reading) {
-      if (this.bytes.length && t - this.lastEnd > 2.5 * T) {
-        this.messages = [this.bytes, ...this.messages]
-        this.bytes = []
-      }
-      if (this.prevBit === 0 && bit === 1 && this.lastT > 0 && t - this.lastT < T) {
-        this.reading = true
-        this.te = (this.lastT + t) / 2
-        this.slots = emptySlots()
-        this.slotBits = []
-        this.partial = []
-        this.collect(t, v)
-      }
+    if (this.reading) this.read(t, v, bit)
+    if (!this.reading && this.prevBit === 0 && bit === 1 && t - this.lastT < T) {
+      this.reading = true
+      this.te = (this.lastT + t) / 2
+      this.k = 0
+      this.doubt = 0
+      this.slot = fresh()
+      this.partial = []
+      this.bytes = []
+      this.read(t, v, bit)
+    } else if (!this.reading) {
+      this.jitter += (Math.min(step, range) - this.jitter) * 0.1
     }
     this.prevBit = bit
     this.lastT = t
   }
 
-  private collect(t: number, v: number) {
-    const pos = (t - this.te) / T
-    const k = Math.floor(pos)
-    if (k < 0 || k >= 10) return
-    const slot = this.slots[k]
-    const d = Math.abs(pos - k - 0.5)
-    if (d < slot.nearD) {
-      slot.near = v
-      slot.nearD = d
+  private read(t: number, v: number, bit: number) {
+    if (bit !== this.prevBit && t - this.te > 0.5 * T) {
+      const edge = (this.lastT + t) / 2
+      const err = edge - (this.te + Math.round((edge - this.te) / T) * T)
+      if (Math.abs(err) < 0.4 * T) this.te += err * 0.5
+    }
+    while (this.reading && t >= this.te + (this.k + 0.8) * T) this.decide()
+    if (!this.reading) return
+    const pos = (t - this.te) / T - this.k
+    if (pos < 0 || pos >= 1) return
+    const d = Math.abs(pos - 0.5)
+    if (d < this.slot.nearD) {
+      this.slot.near = v
+      this.slot.nearD = d
     }
     if (d <= 0.3) {
-      slot.sum += v
-      slot.n++
+      this.slot.sum += v
+      this.slot.n++
     }
   }
 
-  private emit(t: number) {
-    const due = (i: number) => this.te + (i + (i === 9 ? 0.6 : 0.8)) * T
-    while (this.reading && this.slotBits.length < 10 && t >= due(this.slotBits.length)) {
-      const i = this.slotBits.length
-      const slot = this.slots[i]
-      const value = slot.n ? slot.sum / slot.n : slot.nearD < Infinity ? slot.near : 0
-      const b = value > 0.5 ? 1 : 0
-      this.slotBits.push(b)
-      if (i === 0 && b === 0) {
-        this.reading = false
+  private decide() {
+    const s = this.slot
+    const mean = s.n ? s.sum / s.n : s.nearD < Infinity ? s.near : 0
+    const unclear = mean > 0.35 && mean < 0.65
+    this.doubt = unclear ? this.doubt + 1 : 0
+    const b = (unclear ? s.near : mean) > 0.5 ? 1 : 0
+    if (this.doubt >= 2) {
+      this.bytes = []
+      this.partial = []
+      this.reading = false
+    } else if (this.k === 0) {
+      if (b === 0) this.reading = false
+    } else {
+      this.partial = [...this.partial, b]
+      if (this.partial.length === 8) {
+        const byte = fromBits(this.partial)
         this.partial = []
-      } else if (i >= 1 && i <= 8) {
-        this.partial = [...this.partial, b]
+        if (byte === 0) this.finish()
+        else {
+          this.bytes = [...this.bytes, byte]
+          if (this.bytes.length >= MAX) this.finish()
+        }
       }
     }
-    if (this.reading && this.slotBits.length === 10) {
-      this.bytes = [...this.bytes, { value: fromBits(this.partial), ok: this.slotBits[9] === 0 }]
-      this.reading = false
-      this.lastEnd = this.te + 10 * T
-      this.partial = []
-    }
+    this.k++
+    this.slot = fresh()
+  }
+
+  private finish() {
+    if (this.bytes.length) this.messages = [this.bytes, ...this.messages]
+    this.bytes = []
+    this.partial = []
+    this.reading = false
   }
 }

@@ -5,15 +5,15 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { type Facing, useCamera } from '@/hooks/use-camera'
-import { bitsOf, charLabel, toText } from '@/net/bytes'
+import { bitsOf, charOf, toText } from '@/net/bytes'
 import { type Box, LampFinder } from '@/net/camera'
-import { Receiver as Rx, type RxByte } from '@/net/phy'
+import { Receiver as Rx } from '@/net/phy'
 
 type View = {
   bit: number
   partial: number[]
-  bytes: RxByte[]
-  messages: RxByte[][]
+  bytes: number[]
+  messages: number[][]
   box: Box | null
   found: boolean
   width: number
@@ -28,6 +28,7 @@ export function Receiver() {
   const video = useRef<HTMLVideoElement>(null)
   const [rx] = useState(() => new Rx())
   const [view, setView] = useState<View>(empty)
+  const lastRow = useRef<HTMLTableRowElement>(null)
 
   useEffect(() => {
     const el = video.current
@@ -65,7 +66,11 @@ export function Receiver() {
   }, [stream, rx])
 
   const shown = view.bytes.length ? view.bytes : (view.messages[0] ?? [])
-  const text = toText(shown.map((b) => b.value))
+  const text = toText(shown)
+
+  useEffect(() => {
+    lastRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [shown.length])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:gap-6">
@@ -146,15 +151,15 @@ export function Receiver() {
             </TableHeader>
             <TableBody>
               {shown.map((b, i) => (
-                <TableRow key={i}>
+                <TableRow key={i} ref={i === shown.length - 1 ? lastRow : undefined}>
                   <TableCell>
                     <div className="flex gap-0.5 sm:gap-1">
-                      {bitsOf(b.value).map((v, j) => (
+                      {bitsOf(b).map((v, j) => (
                         <Bit key={j} value={v} />
                       ))}
                     </div>
                   </TableCell>
-                  <TableCell className="text-lg">{charLabel(b.value)}</TableCell>
+                  <TableCell className="text-lg">{charOf(b)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

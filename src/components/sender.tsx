@@ -1,22 +1,20 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Bit } from '@/components/bit'
 import { Lamp } from '@/components/lamp'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
-import { bitsOf, toBytes } from '@/net/bytes'
+import { bitsOf, encodable, toBytes } from '@/net/bytes'
 import { Transmitter } from '@/net/phy'
 
-type Row = { char: string; value: number }
-
-const rowsOf = (text: string): Row[] =>
-  Array.from(text).flatMap((ch) => toBytes(ch).map((value, i) => ({ char: i === 0 ? ch : '', value })))
+const rowsOf = (text: string) => encodable(text).map((char) => ({ char, value: toBytes(char)[0] }))
 
 export function Sender() {
   const [text, setText] = useState('')
   const [job, setJob] = useState({ text: '', id: 0 })
   const [state, setState] = useState({ lit: false, index: -1, busy: false })
+  const activeRow = useRef<HTMLTableRowElement>(null)
 
   useEffect(() => {
     if (!job.id) return
@@ -33,14 +31,18 @@ export function Sender() {
   }, [job])
 
   const send = () => {
-    if (!text || state.busy) return
+    if (!encodable(text).length || state.busy) return
     setState({ lit: false, index: -1, busy: true })
     setJob((j) => ({ text, id: j.id + 1 }))
   }
 
   const rows = rowsOf(state.busy ? job.text : text)
-  const byte = state.index >= 0 ? Math.floor(state.index / 10) : -1
-  const slot = state.index >= 0 ? state.index % 10 : -1
+  const byte = state.index > 0 ? Math.floor((state.index - 1) / 8) : -1
+  const slot = state.index > 0 ? (state.index - 1) % 8 : -1
+
+  useEffect(() => {
+    activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [byte, state.index])
 
   return (
     <div className="grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6">
@@ -51,8 +53,13 @@ export function Sender() {
           send()
         }}
       >
-        <Input value={text} maxLength={20} placeholder="送る文字" onChange={(e) => setText(e.target.value)} />
-        <Button type="submit" disabled={!text || state.busy}>
+        <Input
+          value={text}
+          maxLength={20}
+          placeholder="ひらがな・カタカナ・英数字"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Button type="submit" disabled={!rows.length || state.busy}>
           {state.busy ? '送信中' : '送信'}
         </Button>
       </form>
@@ -64,27 +71,30 @@ export function Sender() {
           <TableHeader>
             <TableRow>
               <TableHead>文字</TableHead>
-              <TableHead>開始</TableHead>
               <TableHead>2進数</TableHead>
-              <TableHead>終了</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.map((row, i) => (
-              <TableRow key={i} className={cn(i === byte && 'bg-muted')}>
-                <TableCell className="text-lg">{row.char}</TableCell>
+            {rows.length > 0 && (
+              <TableRow
+                ref={state.index === 0 ? activeRow : undefined}
+                className={cn(state.index === 0 && 'bg-muted')}
+              >
+                <TableCell className="text-muted-foreground">開始</TableCell>
                 <TableCell>
-                  <Bit value={1} muted active={i === byte && slot === 0} />
+                  <Bit value={1} muted active={state.index === 0} />
                 </TableCell>
+              </TableRow>
+            )}
+            {rows.map((row, i) => (
+              <TableRow key={i} ref={i === byte ? activeRow : undefined} className={cn(i === byte && 'bg-muted')}>
+                <TableCell className="text-lg">{row.char}</TableCell>
                 <TableCell>
                   <div className="flex gap-0.5 sm:gap-1">
                     {bitsOf(row.value).map((b, j) => (
-                      <Bit key={j} value={b} active={i === byte && slot === j + 1} />
+                      <Bit key={j} value={b} active={i === byte && slot === j} />
                     ))}
                   </div>
-                </TableCell>
-                <TableCell>
-                  <Bit value={0} muted active={i === byte && slot === 9} />
                 </TableCell>
               </TableRow>
             ))}
