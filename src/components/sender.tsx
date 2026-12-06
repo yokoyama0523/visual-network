@@ -51,28 +51,11 @@ export function Sender() {
   }, [byte, state.index])
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6">
-      <form
-        className="flex gap-2 lg:col-start-2 lg:row-start-1"
-        onSubmit={(e) => {
-          e.preventDefault()
-          send()
-        }}
-      >
-        <Input
-          value={text}
-          maxLength={20}
-          placeholder="ひらがな・カタカナ・英数字"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <Button type="submit" disabled={!rows.length || state.busy}>
-          {state.busy ? '送信中' : '送信'}
-        </Button>
-      </form>
+    <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[minmax(0,1fr)_auto] lg:gap-6">
       <div className="flex min-h-0 items-center justify-center lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <Lamp lit={state.lit} className="size-[min(36svh,80vw)] lg:size-[min(60svh,90%)]" />
       </div>
-      <div className="min-h-0 overflow-y-auto lg:col-start-2 lg:row-start-2">
+      <div className="min-h-0 overflow-y-auto lg:col-start-2 lg:row-start-1">
         <Table>
           <TableHeader>
             <TableRow>
@@ -132,6 +115,23 @@ export function Sender() {
           </TableBody>
         </Table>
       </div>
+      <form
+        className="flex gap-2 lg:col-start-2 lg:row-start-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+      >
+        <Input
+          value={text}
+          maxLength={20}
+          placeholder="ひらがな・カタカナ・英数字"
+          onChange={(e) => setText(e.target.value)}
+        />
+        <Button type="submit" disabled={!rows.length || state.busy}>
+          {state.busy ? '送信中' : '送信'}
+        </Button>
+      </form>
       <DoneDialog
         done={done}
         title="送信しました"
