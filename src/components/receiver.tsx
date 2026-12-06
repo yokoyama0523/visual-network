@@ -68,8 +68,8 @@ export function Receiver() {
   const text = toText(shown.map((b) => b.value))
 
   return (
-    <div className="grid flex-1 content-start gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_28rem]">
-      <div className="flex flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 sm:p-6 lg:flex-row lg:gap-6">
+      <div className="flex flex-col gap-3 lg:min-w-0 lg:flex-1">
         <ToggleGroup
           type="single"
           variant="outline"
@@ -96,7 +96,7 @@ export function Receiver() {
             autoPlay
             playsInline
             muted
-            className="block max-h-[50svh] w-full rounded-2xl bg-black object-cover lg:max-h-[70svh]"
+            className="block max-h-[35svh] w-full rounded-2xl bg-black object-cover lg:max-h-[65svh]"
           />
           {view.width > 0 && view.box && (
             <svg
@@ -118,47 +118,48 @@ export function Receiver() {
             </svg>
           )}
         </div>
-        <p className="text-muted-foreground">相手の電球をカメラに映してください。</p>
+        <p className="text-sm text-muted-foreground">相手の電球をカメラに映してください。</p>
       </div>
-      <div className="flex flex-col gap-6">
-        <div className="flex items-center gap-4">
-          <Lamp lit={view.bit === 1} className="size-16" />
-          <p className="text-lg font-medium">{view.bit ? '点灯 = 1' : '消灯 = 0'}</p>
-        </div>
-        <div className="flex flex-col gap-2">
-          <p className="text-sm text-muted-foreground">受信中の2進数</p>
-          <div className="flex h-8 items-center gap-0.5 sm:gap-1">
-            {view.partial.map((b, i) => (
-              <Bit key={i} value={b} />
-            ))}
+      <div className="flex min-h-0 flex-1 flex-col gap-4 lg:w-[28rem] lg:flex-none">
+        <div className="flex items-center gap-3">
+          <Lamp lit={view.bit === 1} className="size-12 shrink-0" />
+          <div className="flex flex-col gap-1">
+            <p className="text-sm text-muted-foreground">受信中の2進数</p>
+            <div className="flex h-6 items-center gap-0.5 sm:gap-1">
+              {view.partial.map((b, i) => (
+                <Bit key={i} value={b} />
+              ))}
+            </div>
           </div>
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-1">
           <p className="text-sm text-muted-foreground">受け取った文字</p>
-          <p className="min-h-10 text-3xl font-semibold break-all">{text}</p>
+          <p className="min-h-8 text-2xl font-semibold break-all">{text}</p>
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>2進数</TableHead>
-              <TableHead>文字</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {shown.map((b, i) => (
-              <TableRow key={i}>
-                <TableCell>
-                  <div className="flex gap-0.5 sm:gap-1">
-                    {bitsOf(b.value).map((v, j) => (
-                      <Bit key={j} value={v} />
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell className="text-lg">{charLabel(b.value)}</TableCell>
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>2進数</TableHead>
+                <TableHead>文字</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {shown.map((b, i) => (
+                <TableRow key={i}>
+                  <TableCell>
+                    <div className="flex gap-0.5 sm:gap-1">
+                      {bitsOf(b.value).map((v, j) => (
+                        <Bit key={j} value={v} />
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-lg">{charLabel(b.value)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     </div>
   )

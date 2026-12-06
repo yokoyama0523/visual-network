@@ -43,9 +43,9 @@ export function Sender() {
   const slot = state.index >= 0 ? state.index % 10 : -1
 
   return (
-    <div className="grid flex-1 content-start gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:gap-6">
+    <div className="grid min-h-0 flex-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 p-4 sm:p-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:grid-rows-[auto_minmax(0,1fr)] lg:gap-6">
       <form
-        className="flex gap-2 lg:col-start-2"
+        className="flex gap-2 lg:col-start-2 lg:row-start-1"
         onSubmit={(e) => {
           e.preventDefault()
           send()
@@ -56,11 +56,10 @@ export function Sender() {
           {state.busy ? '送信中' : '送信'}
         </Button>
       </form>
-      <div className="flex flex-col items-center justify-center gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-        <Lamp lit={state.lit} className="size-[min(45svh,80vw)] lg:size-[60svh]" />
-        <p className="text-lg font-medium">{state.lit ? '点灯 = 1' : '消灯 = 0'}</p>
+      <div className="flex min-h-0 items-center justify-center lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <Lamp lit={state.lit} className="size-[min(36svh,80vw)] lg:size-[min(60svh,90%)]" />
       </div>
-      <div className="lg:col-start-2">
+      <div className="min-h-0 overflow-y-auto lg:col-start-2 lg:row-start-2">
         <Table>
           <TableHeader>
             <TableRow>
