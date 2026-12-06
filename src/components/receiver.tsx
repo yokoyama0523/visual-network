@@ -96,12 +96,12 @@ export function Receiver() {
             autoPlay
             playsInline
             muted
-            className="block max-h-[50svh] w-full rounded-2xl bg-black object-contain lg:max-h-[70svh]"
+            className="block max-h-[50svh] w-full rounded-2xl bg-black object-cover lg:max-h-[70svh]"
           />
           {view.width > 0 && view.box && (
             <svg
               viewBox={`0 0 ${view.width} ${view.height}`}
-              preserveAspectRatio="xMidYMid meet"
+              preserveAspectRatio="xMidYMid slice"
               className="pointer-events-none absolute inset-0 size-full"
             >
               <rect
