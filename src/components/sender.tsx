@@ -1,0 +1,101 @@
+import { useEffect, useState } from 'react'
+import { Bit } from '@/components/bit'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { cn } from '@/lib/utils'
+import { bitsOf, toBytes } from '@/net/bytes'
+import { Transmitter } from '@/net/phy'
+
+type Row = { char: string; value: number }
+
+const rowsOf = (text: string): Row[] =>
+  Array.from(text).flatMap((ch) => toBytes(ch).map((value, i) => ({ char: i === 0 ? ch : '', value })))
+
+export function Sender() {
+  const [text, setText] = useState('')
+  const [job, setJob] = useState({ text: '', id: 0 })
+  const [state, setState] = useState({ lit: false, index: -1, busy: false })
+
+  useEffect(() => {
+    if (!job.id) return
+    const tx = new Transmitter()
+    tx.send(toBytes(job.text), performance.now())
+    let frame = 0
+    const step = () => {
+      tx.tick(performance.now())
+      setState({ lit: tx.lit, index: tx.index, busy: tx.busy })
+      if (tx.busy) frame = requestAnimationFrame(step)
+    }
+    frame = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(frame)
+  }, [job])
+
+  const send = () => {
+    if (!text || state.busy) return
+    setState({ lit: false, index: -1, busy: true })
+    setJob((j) => ({ text, id: j.id + 1 }))
+  }
+
+  const rows = rowsOf(state.busy ? job.text : text)
+  const byte = state.index >= 0 ? Math.floor(state.index / 10) : -1
+  const slot = state.index >= 0 ? state.index % 10 : -1
+
+  return (
+    <div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_28rem]">
+      <div className="flex flex-col gap-3">
+        <div
+          className={cn(
+            'min-h-[60svh] flex-1 rounded-2xl border-[1.5rem] border-black',
+            state.lit ? 'bg-white' : 'bg-black',
+          )}
+        />
+        <p className="text-center text-lg font-medium">{state.lit ? '点灯 = 1' : '消灯 = 0'}</p>
+      </div>
+      <div className="flex flex-col gap-4">
+        <form
+          className="flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault()
+            send()
+          }}
+        >
+          <Input value={text} maxLength={20} placeholder="送る文字" onChange={(e) => setText(e.target.value)} />
+          <Button type="submit" disabled={!text || state.busy}>
+            {state.busy ? '送信中' : '送信'}
+          </Button>
+        </form>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>文字</TableHead>
+              <TableHead>開始</TableHead>
+              <TableHead>2進数</TableHead>
+              <TableHead>終了</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.map((row, i) => (
+              <TableRow key={i} className={cn(i === byte && 'bg-muted')}>
+                <TableCell className="text-lg">{row.char}</TableCell>
+                <TableCell>
+                  <Bit value={1} muted active={i === byte && slot === 0} />
+                </TableCell>
+                <TableCell>
+                  <div className="flex gap-1">
+                    {bitsOf(row.value).map((b, j) => (
+                      <Bit key={j} value={b} active={i === byte && slot === j + 1} />
+                    ))}
+                  </div>
+                </TableCell>
+                <TableCell>
+                  <Bit value={0} muted active={i === byte && slot === 9} />
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  )
+}
