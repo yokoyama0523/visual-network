@@ -7,6 +7,8 @@ const END = 8
 const GAP = 2
 const MAX = 64
 
+export const START = [1, 0, 1, 0, 1, 0, 1, 1]
+
 export class Transmitter {
   lit = false
   index = -1
@@ -18,7 +20,7 @@ export class Transmitter {
   }
 
   send(bytes: number[], now: number) {
-    this.bits = [1, ...bytes.flatMap(bitsOf)]
+    this.bits = [...START, ...bytes.flatMap(bitsOf)]
     for (let i = 0; i < END + GAP; i++) this.bits.push(0)
     this.t0 = now
   }
@@ -57,6 +59,8 @@ export class Receiver {
   private jitter = 0
   private prevLevel = 0
   private doubt = 0
+  private synced = false
+  private lastBit = 0
 
   reset() {
     this.since = 0
@@ -90,6 +94,8 @@ export class Receiver {
       this.te = (this.lastT + t) / 2
       this.k = 0
       this.doubt = 0
+      this.synced = false
+      this.lastBit = 0
       this.slot = fresh()
       this.partial = []
       this.bytes = []
@@ -129,11 +135,13 @@ export class Receiver {
     this.doubt = unclear ? this.doubt + 1 : 0
     const b = (unclear ? s.near : mean) > 0.5 ? 1 : 0
     if (this.doubt >= 2) {
-      this.bytes = []
-      this.partial = []
-      this.reading = false
-    } else if (this.k === 0) {
-      if (b === 0) this.reading = false
+      this.abort()
+    } else if (!this.synced) {
+      const repeat = this.k > 0 && b === this.lastBit
+      if (this.k === 0 && b === 0) this.abort()
+      else if (repeat && b === 1 && this.k >= 5) this.synced = true
+      else if (repeat || this.k >= START.length + 4) this.abort()
+      this.lastBit = b
     } else {
       this.partial = [...this.partial, b]
       if (this.partial.length === 8) {
@@ -148,6 +156,12 @@ export class Receiver {
     }
     this.k++
     this.slot = fresh()
+  }
+
+  private abort() {
+    this.bytes = []
+    this.partial = []
+    this.reading = false
   }
 
   private finish() {

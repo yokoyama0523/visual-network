@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { bitsOf, encodable, toBytes } from '@/net/bytes'
-import { Transmitter } from '@/net/phy'
+import { START, Transmitter } from '@/net/phy'
 
 const rowsOf = (text: string) => encodable(text).map((char) => ({ char, value: toBytes(char)[0] }))
 
@@ -37,8 +37,9 @@ export function Sender() {
   }
 
   const rows = rowsOf(state.busy ? job.text : text)
-  const byte = state.index > 0 ? Math.floor((state.index - 1) / 8) : -1
-  const slot = state.index > 0 ? (state.index - 1) % 8 : -1
+  const head = state.index >= 0 && state.index < START.length
+  const byte = state.index >= START.length ? Math.floor((state.index - START.length) / 8) : -1
+  const slot = state.index >= START.length ? (state.index - START.length) % 8 : -1
 
   useEffect(() => {
     activeRow.current?.scrollIntoView({ block: 'nearest' })
@@ -76,13 +77,14 @@ export function Sender() {
           </TableHeader>
           <TableBody>
             {rows.length > 0 && (
-              <TableRow
-                ref={state.index === 0 ? activeRow : undefined}
-                className={cn(state.index === 0 && 'bg-muted')}
-              >
+              <TableRow ref={head ? activeRow : undefined} className={cn(head && 'bg-muted')}>
                 <TableCell className="text-muted-foreground">開始</TableCell>
                 <TableCell>
-                  <Bit value={1} muted active={state.index === 0} />
+                  <div className="flex gap-0.5 sm:gap-1">
+                    {START.map((b, j) => (
+                      <Bit key={j} value={b} muted active={state.index === j} />
+                    ))}
+                  </div>
                 </TableCell>
               </TableRow>
             )}
