@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
 
+export type Facing = 'user' | 'environment'
+
 const supported = () => Boolean(navigator.mediaDevices?.getUserMedia)
 
-export function useCamera() {
+export function useCamera(facing: Facing) {
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [error, setError] = useState('')
   useEffect(() => {
@@ -11,7 +13,7 @@ export function useCamera() {
     let current: MediaStream | null = null
     navigator.mediaDevices
       .getUserMedia({
-        video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+        video: { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
         audio: false,
       })
       .then((ms) => {
@@ -21,6 +23,7 @@ export function useCamera() {
         }
         current = ms
         setStream(ms)
+        setError('')
       })
       .catch((e: unknown) => {
         if (!cancelled) setError(e instanceof Error ? `カメラを開けませんでした（${e.name}）` : 'カメラを開けませんでした')
@@ -30,9 +33,9 @@ export function useCamera() {
       current?.getTracks().forEach((t) => t.stop())
       setStream(null)
     }
-  }, [])
+  }, [facing])
   return {
     stream,
-    error: supported() ? error : 'このページではカメラが使えません。localhost か https のアドレスで開いてください。',
+    error: supported() ? error : 'このページではカメラが使えません。https のアドレスで開いてください。',
   }
 }

@@ -43,26 +43,24 @@ export function Sender() {
   const slot = state.index >= 0 ? state.index % 10 : -1
 
   return (
-    <div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_28rem]">
-      <div className="flex flex-col gap-3">
-        <div className="flex min-h-[60svh] flex-1 items-center justify-center">
-          <Lamp lit={state.lit} className="size-[60svh] max-w-full" />
-        </div>
-        <p className="text-center text-lg font-medium">{state.lit ? '点灯 = 1' : '消灯 = 0'}</p>
+    <div className="grid flex-1 content-start gap-4 p-4 sm:p-6 lg:grid-cols-[1fr_28rem] lg:grid-rows-[auto_1fr] lg:gap-6">
+      <form
+        className="flex gap-2 lg:col-start-2"
+        onSubmit={(e) => {
+          e.preventDefault()
+          send()
+        }}
+      >
+        <Input value={text} maxLength={20} placeholder="送る文字" onChange={(e) => setText(e.target.value)} />
+        <Button type="submit" disabled={!text || state.busy}>
+          {state.busy ? '送信中' : '送信'}
+        </Button>
+      </form>
+      <div className="flex flex-col items-center justify-center gap-2 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <Lamp lit={state.lit} className="size-[min(45svh,80vw)] lg:size-[60svh]" />
+        <p className="text-lg font-medium">{state.lit ? '点灯 = 1' : '消灯 = 0'}</p>
       </div>
-      <div className="flex flex-col gap-4">
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            send()
-          }}
-        >
-          <Input value={text} maxLength={20} placeholder="送る文字" onChange={(e) => setText(e.target.value)} />
-          <Button type="submit" disabled={!text || state.busy}>
-            {state.busy ? '送信中' : '送信'}
-          </Button>
-        </form>
+      <div className="lg:col-start-2">
         <Table>
           <TableHeader>
             <TableRow>
@@ -80,7 +78,7 @@ export function Sender() {
                   <Bit value={1} muted active={i === byte && slot === 0} />
                 </TableCell>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <div className="flex gap-0.5 sm:gap-1">
                     {bitsOf(row.value).map((b, j) => (
                       <Bit key={j} value={b} active={i === byte && slot === j + 1} />
                     ))}

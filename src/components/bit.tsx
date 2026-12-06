@@ -5,7 +5,7 @@ export function Bit({ value, active = false, muted = false }: { value: number; a
   return (
     <Badge
       variant={muted ? 'secondary' : value ? 'default' : 'outline'}
-      className={cn('w-6 font-mono', active && 'ring-2 ring-ring ring-offset-2 ring-offset-background')}
+      className={cn('w-5 px-0 font-mono sm:w-6', active && 'ring-2 ring-ring ring-offset-2 ring-offset-background')}
     >
       {value}
     </Badge>

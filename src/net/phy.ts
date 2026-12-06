@@ -81,7 +81,7 @@ export class Receiver {
       this.lo = level
     }
     const range = this.hi - this.lo
-    const v = range >= 40 ? (level - this.lo) / range : 0
+    const v = range >= 10 ? (level - this.lo) / range : 0
     const bit = v > 0.5 ? 1 : 0
     this.bit = bit
     if (this.reading) {

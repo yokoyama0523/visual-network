@@ -3,42 +3,57 @@ import { Bit } from '@/components/bit'
 import { Lamp } from '@/components/lamp'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { useCamera } from '@/hooks/use-camera'
-import { useSize } from '@/hooks/use-size'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { type Facing, useCamera } from '@/hooks/use-camera'
 import { bitsOf, charLabel, toText } from '@/net/bytes'
-import { defaultQuad, FrameSampler, type Quad } from '@/net/camera'
+import { type Box, LampFinder } from '@/net/camera'
 import { Receiver as Rx, type RxByte } from '@/net/phy'
 
-type View = { bit: number; partial: number[]; bytes: RxByte[]; messages: RxByte[][] }
+type View = {
+  bit: number
+  partial: number[]
+  bytes: RxByte[]
+  messages: RxByte[][]
+  box: Box | null
+  found: boolean
+  width: number
+  height: number
+}
+
+const empty: View = { bit: 0, partial: [], bytes: [], messages: [], box: null, found: false, width: 0, height: 0 }
 
 export function Receiver() {
-  const { stream, error } = useCamera()
+  const [facing, setFacing] = useState<Facing>('user')
+  const { stream, error } = useCamera(facing)
   const video = useRef<HTMLVideoElement>(null)
-  const [box, size] = useSize<HTMLDivElement>()
-  const [quad, setQuad] = useState<Quad>(defaultQuad)
-  const quadRef = useRef(quad)
-  const drag = useRef(-1)
   const [rx] = useState(() => new Rx())
-  const [view, setView] = useState<View>({ bit: 0, partial: [], bytes: [], messages: [] })
-
-  useEffect(() => {
-    quadRef.current = quad
-    rx.reset()
-  }, [quad, rx])
+  const [view, setView] = useState<View>(empty)
 
   useEffect(() => {
     const el = video.current
     if (!el || !stream) return
     el.srcObject = stream
-    const sampler = new FrameSampler()
+    rx.reset()
+    const finder = new LampFinder()
     let handle = 0
     let stopped = false
+    let last: Box | null = null
     const step = () => {
       if (stopped) return
-      const level = sampler.sample(el, quadRef.current)
-      if (level !== null) {
-        rx.push(performance.now(), level)
-        setView({ bit: rx.bit, partial: rx.partial, bytes: rx.bytes, messages: rx.messages })
+      const sight = finder.see(el)
+      if (sight) {
+        rx.push(performance.now(), sight.level)
+        if (sight.box) last = sight.box
+        setView({
+          bit: rx.bit,
+          partial: rx.partial,
+          bytes: rx.bytes,
+          messages: rx.messages,
+          box: last,
+          found: sight.box !== null,
+          width: sight.width,
+          height: sight.height,
+        })
       }
       handle = el.requestVideoFrameCallback(step)
     }
@@ -49,69 +64,61 @@ export function Receiver() {
     }
   }, [stream, rx])
 
-  const toPoint = (e: React.PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return {
-      x: Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)),
-      y: Math.min(1, Math.max(0, (e.clientY - r.top) / r.height)),
-    }
-  }
-
   const shown = view.bytes.length ? view.bytes : (view.messages[0] ?? [])
   const text = toText(shown.map((b) => b.value))
-  const points = quad.map((p) => `${p.x * size.width},${p.y * size.height}`).join(' ')
 
   return (
-    <div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_28rem]">
+    <div className="grid flex-1 content-start gap-6 p-4 sm:p-6 lg:grid-cols-[1fr_28rem]">
       <div className="flex flex-col gap-3">
+        <ToggleGroup
+          type="single"
+          variant="outline"
+          spacing={0}
+          value={facing}
+          onValueChange={(v) => v && setFacing(v as Facing)}
+        >
+          <ToggleGroupItem value="user" className="px-4">
+            インカメ
+          </ToggleGroupItem>
+          <ToggleGroupItem value="environment" className="px-4">
+            アウトカメ
+          </ToggleGroupItem>
+        </ToggleGroup>
         {error && (
           <Alert variant="destructive">
             <AlertTitle>カメラ</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
-        <div ref={box} className="relative aspect-video w-full overflow-hidden rounded-2xl bg-black">
-          <video ref={video} autoPlay playsInline muted className="absolute inset-0 size-full object-fill" />
-          <svg
-            className="absolute inset-0 size-full touch-none"
-            onPointerDown={(e) => {
-              const p = toPoint(e)
-              let best = -1
-              let bestD = Infinity
-              quad.forEach((q, i) => {
-                const d = Math.hypot((q.x - p.x) * size.width, (q.y - p.y) * size.height)
-                if (d < bestD) {
-                  best = i
-                  bestD = d
-                }
-              })
-              if (bestD > 40) return
-              drag.current = best
-              e.currentTarget.setPointerCapture(e.pointerId)
-            }}
-            onPointerMove={(e) => {
-              if (drag.current < 0) return
-              const p = toPoint(e)
-              const i = drag.current
-              setQuad((q) => q.map((c, j) => (j === i ? p : c)) as Quad)
-            }}
-            onPointerUp={() => {
-              drag.current = -1
-            }}
-          >
-            <polygon points={points} className="fill-none stroke-white stroke-2" />
-            {quad.map((p, i) => (
-              <circle
-                key={i}
-                cx={p.x * size.width}
-                cy={p.y * size.height}
-                r={12}
-                className="cursor-grab fill-white stroke-black stroke-2"
+        <div className="relative">
+          <video
+            ref={video}
+            autoPlay
+            playsInline
+            muted
+            className="block max-h-[50svh] w-full rounded-2xl bg-black object-contain lg:max-h-[70svh]"
+          />
+          {view.width > 0 && view.box && (
+            <svg
+              viewBox={`0 0 ${view.width} ${view.height}`}
+              preserveAspectRatio="xMidYMid meet"
+              className="pointer-events-none absolute inset-0 size-full"
+            >
+              <rect
+                x={view.box.x - 1}
+                y={view.box.y - 1}
+                width={view.box.w + 2}
+                height={view.box.h + 2}
+                rx={2}
+                vectorEffect="non-scaling-stroke"
+                strokeWidth={3}
+                strokeDasharray={view.found ? undefined : '6 4'}
+                className={view.found ? 'fill-none stroke-yellow-400' : 'fill-none stroke-white'}
               />
-            ))}
-          </svg>
+            </svg>
+          )}
         </div>
-        <p className="text-muted-foreground">白い枠の4つの角をドラッグして、相手のランプに合わせてください。</p>
+        <p className="text-muted-foreground">相手の電球をカメラに映してください。</p>
       </div>
       <div className="flex flex-col gap-6">
         <div className="flex items-center gap-4">
@@ -120,7 +127,7 @@ export function Receiver() {
         </div>
         <div className="flex flex-col gap-2">
           <p className="text-sm text-muted-foreground">受信中の2進数</p>
-          <div className="flex h-8 items-center gap-1">
+          <div className="flex h-8 items-center gap-0.5 sm:gap-1">
             {view.partial.map((b, i) => (
               <Bit key={i} value={b} />
             ))}
@@ -141,7 +148,7 @@ export function Receiver() {
             {shown.map((b, i) => (
               <TableRow key={i}>
                 <TableCell>
-                  <div className="flex gap-1">
+                  <div className="flex gap-0.5 sm:gap-1">
                     {bitsOf(b.value).map((v, j) => (
                       <Bit key={j} value={v} />
                     ))}
