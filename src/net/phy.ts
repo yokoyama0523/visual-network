@@ -6,8 +6,10 @@ const T = 1000 / RATE
 const END = 8
 const GAP = 2
 const MAX = 64
+const QUIET = 8
+const SYNC = [1, 0, 1, 0, 1, 0, 1, 1]
 
-export const START = [1, 0, 1, 0, 1, 0, 1, 1]
+export const START = [...Array<number>(QUIET).fill(0), ...SYNC]
 
 export class Transmitter {
   lit = false
@@ -61,6 +63,7 @@ export class Receiver {
   private doubt = 0
   private synced = false
   private lastBit = 0
+  private dark = 0
 
   reset() {
     this.since = 0
@@ -79,17 +82,20 @@ export class Receiver {
       this.lo = level
       this.jitter += (step - this.jitter) * 0.1
       this.lastT = t
+      this.dark = t
       return
     }
-    const decay = 1 - Math.exp(-(t - this.lastT) / 30000)
+    const decay = 1 - Math.exp(-(t - this.lastT) / 5000)
     this.hi = level > this.hi ? level : this.hi + (level - this.hi) * decay
     this.lo = level < this.lo ? level : this.lo + (level - this.lo) * decay
     const range = this.hi - this.lo
     const v = range >= 10 && range >= 6 * this.jitter ? (level - this.lo) / range : 0
     const bit = v > 0.5 ? 1 : 0
     this.bit = bit
+    if (bit === 0 && this.prevBit === 1) this.dark = (this.lastT + t) / 2
     if (this.reading) this.read(t, v, bit)
-    if (!this.reading && this.prevBit === 0 && bit === 1 && t - this.lastT < T) {
+    const quiet = t - this.dark >= (QUIET - 0.5) * T
+    if (!this.reading && this.prevBit === 0 && bit === 1 && t - this.lastT < T && quiet) {
       this.reading = true
       this.te = (this.lastT + t) / 2
       this.k = 0
@@ -140,7 +146,7 @@ export class Receiver {
       const repeat = this.k > 0 && b === this.lastBit
       if (this.k === 0 && b === 0) this.abort()
       else if (repeat && b === 1 && this.k >= 5) this.synced = true
-      else if (repeat || this.k >= START.length + 4) this.abort()
+      else if (repeat || this.k >= SYNC.length + 4) this.abort()
       this.lastBit = b
     } else {
       this.partial = [...this.partial, b]

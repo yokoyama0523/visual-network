@@ -10,6 +10,8 @@ import { START, Transmitter } from '@/net/phy'
 
 const rowsOf = (text: string) => encodable(text).map((char) => ({ char, value: toBytes(char)[0] }))
 
+const startRows = Array.from({ length: START.length / 8 }, (_, r) => START.slice(r * 8, r * 8 + 8))
+
 export function Sender() {
   const [text, setText] = useState('')
   const [job, setJob] = useState({ text: '', id: 0 })
@@ -37,7 +39,7 @@ export function Sender() {
   }
 
   const rows = rowsOf(state.busy ? job.text : text)
-  const head = state.index >= 0 && state.index < START.length
+  const head = state.index >= 0 && state.index < START.length ? Math.floor(state.index / 8) : -1
   const byte = state.index >= START.length ? Math.floor((state.index - START.length) / 8) : -1
   const slot = state.index >= START.length ? (state.index - START.length) % 8 : -1
 
@@ -76,18 +78,27 @@ export function Sender() {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {rows.length > 0 && (
-              <TableRow ref={head ? activeRow : undefined} className={cn(head && 'bg-muted')}>
-                <TableCell className="text-muted-foreground">開始</TableCell>
-                <TableCell>
-                  <div className="flex gap-0.5 sm:gap-1">
-                    {START.map((b, j) => (
-                      <Bit key={j} value={b} muted active={state.index === j} />
-                    ))}
-                  </div>
-                </TableCell>
-              </TableRow>
-            )}
+            {rows.length > 0 &&
+              startRows.map((bits, r) => (
+                <TableRow
+                  key={`start-${r}`}
+                  ref={head === r ? activeRow : undefined}
+                  className={cn(head === r && 'bg-muted')}
+                >
+                  {r === 0 && (
+                    <TableCell rowSpan={startRows.length} className="text-muted-foreground">
+                      開始
+                    </TableCell>
+                  )}
+                  <TableCell>
+                    <div className="flex gap-0.5 sm:gap-1">
+                      {bits.map((b, j) => (
+                        <Bit key={j} value={b} muted active={state.index === r * 8 + j} />
+                      ))}
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
             {rows.map((row, i) => (
               <TableRow key={i} ref={i === byte ? activeRow : undefined} className={cn(i === byte && 'bg-muted')}>
                 <TableCell className="text-lg">{row.char}</TableCell>
