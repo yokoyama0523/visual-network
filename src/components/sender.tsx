@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Bit } from '@/components/bit'
+import { Lamp } from '@/components/lamp'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -44,12 +45,9 @@ export function Sender() {
   return (
     <div className="grid flex-1 gap-6 p-6 lg:grid-cols-[1fr_28rem]">
       <div className="flex flex-col gap-3">
-        <div
-          className={cn(
-            'min-h-[60svh] flex-1 rounded-2xl border-[1.5rem] border-black',
-            state.lit ? 'bg-white' : 'bg-black',
-          )}
-        />
+        <div className="flex min-h-[60svh] flex-1 items-center justify-center">
+          <Lamp lit={state.lit} className="size-[60svh] max-w-full" />
+        </div>
         <p className="text-center text-lg font-medium">{state.lit ? '点灯 = 1' : '消灯 = 0'}</p>
       </div>
       <div className="flex flex-col gap-4">
